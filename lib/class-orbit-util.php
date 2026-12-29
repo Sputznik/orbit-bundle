@@ -20,7 +20,11 @@ class ORBIT_UTIL extends ORBIT_BASE{
       foreach( $params as $slug => $value ){
 
 				/* DIFFERENTIATING FIELD TYPE AND VALUE */
-        $slug_arr = explode( '_', $slug );
+        $slug_arr = explode( '_', $slug, 2 );
+
+        if( 'tax' === $slug_arr[0] && !empty( $slug_arr[1] ) ){
+          $value = $this->resolveTaxFilterValues( $slug_arr[1], $value );
+        }
 
         /* FOR CHECKBOX */
         if( is_array($value) && !array_filter( $value ) ){ $value = array(); }      // ARRAY IS ACTUALLY EMPTY
@@ -54,6 +58,25 @@ class ORBIT_UTIL extends ORBIT_BASE{
     }
 
     return $data;
+  }
+
+  private function resolveTaxFilterValues( $taxonomy, $value ){
+    // Resolve the whole selection before commas become list separators.
+    // A tax query uses the same field for every item in a checkbox group.
+    $names = array_filter( (array) $value, 'is_string' );
+    if( !preg_grep( '/,/', $names ) ){ return $value; }
+
+    $names = wp_unslash( array_diff( $names, array( '' ) ) );
+    $terms = get_terms( array(
+      'taxonomy'   => $taxonomy,
+      'name'       => $names,
+      'hide_empty' => false,
+      'fields'     => 'id=>name'
+    ) );
+
+    // Keep existing comma-separated slug or ID lists if these are not term names.
+    if( is_wp_error( $terms ) || array_diff( $names, $terms ) ){ return $value; }
+    return array_keys( $terms );
   }
 
   /*
